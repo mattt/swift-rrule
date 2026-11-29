@@ -10,11 +10,14 @@ import RRULE
 
 let rule = try RecurrenceRule.parse("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR")
 print(rule.localizedDescription(in: Locale(identifier: "en_US")))
-// Every other week on Monday, Wednesday, and Friday
+// Every other week on Monday, Wednesday, and Friday, with weeks starting on Monday
 ```
 
 The parser rejects unknown, repeated, or malformed parts and out-of-range values.
-Every value of a rule except the week start (`WKST`) contributes to its description.
+Every value of a rule contributes to its description.
+A description names the week start (`WKST`) only when it can change the dates,
+as for `FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU`,
+and then lists the weekdays from that day.
 
 The locale selects English, German, Spanish, or French sentence templates.
 Other languages fall back to English throughout.

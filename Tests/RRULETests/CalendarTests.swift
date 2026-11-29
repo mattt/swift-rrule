@@ -5,7 +5,13 @@ import Testing
 
 @Suite("Calendar Bridge")
 struct CalendarBridgeTests {
-    let gregorian = Calendar(identifier: .gregorian)
+    /// A Gregorian calendar whose weeks start on Monday,
+    /// so converted rules don't take the week start of the current locale.
+    let gregorian: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 2
+        return calendar
+    }()
     let english = Locale(identifier: "en_US")
 
     @Test("Calendar.RecurrenceRule integration")
@@ -23,7 +29,7 @@ struct CalendarBridgeTests {
             interval: 2,
             weekdays: [.every(.monday), .every(.wednesday)]
         )
-        #expect(normalized(weeklyRule.localizedDescription(in: english)) == "Every other week on Monday and Wednesday")
+        #expect(normalized(weeklyRule.localizedDescription(in: english)) == "Every other week on Monday and Wednesday, with weeks starting on Monday")
 
         let yearlyRule = Calendar.RecurrenceRule.yearly(
             calendar: gregorian,
@@ -33,7 +39,7 @@ struct CalendarBridgeTests {
         )
         let converted = try #require(RecurrenceRule(yearlyRule))
         #expect(converted.byWeeks == [20])
-        #expect(normalized(converted.localizedDescription(in: english)) == "Annually in week 20 of the year on Monday")
+        #expect(normalized(converted.localizedDescription(in: english)) == "Annually in week 20 of the year on Monday, with weeks starting on Monday")
     }
 
     @Test("Conversion carries the end and the week start")

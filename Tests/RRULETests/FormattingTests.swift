@@ -20,7 +20,7 @@ struct EnglishFormattingTests {
 
     @Test("Weekly recurrence with days of the week")
     func weeklyWithDays() throws {
-        #expect(try english("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR") == "Every other week on Monday, Wednesday, and Friday")
+        #expect(try english("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR") == "Every other week on Monday, Wednesday, and Friday, with weeks starting on Monday")
         #expect(try english("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR") == "Weekly on weekdays")
         #expect(try english("FREQ=WEEKLY;BYDAY=SA,SU") == "Weekly on weekends")
     }
@@ -58,7 +58,7 @@ struct EnglishFormattingTests {
 
     @Test("Year parts produce clauses")
     func yearParts() throws {
-        #expect(try english("FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO") == "Annually in week 20 of the year on Monday")
+        #expect(try english("FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO") == "Annually in week 20 of the year on Monday, with weeks starting on Monday")
         #expect(try english("FREQ=YEARLY;BYYEARDAY=100") == "Annually on day 100 of the year")
         #expect(try english("FREQ=YEARLY;BYYEARDAY=-1") == "Annually on the last day of the year")
     }
@@ -121,5 +121,104 @@ struct EnglishFormattingTests {
         #expect(monthly.localizedDescription(in: locale, startingAt: start) == "Monthly on the 15th")
         let yearly = try #require(RecurrenceRule(parsing: "FREQ=YEARLY"))
         #expect(yearly.localizedDescription(in: locale, startingAt: start) == "Annually on January 15")
+    }
+}
+
+@Suite("Week Start Formatting")
+struct WeekStartFormattingTests {
+    /// The RFC 5545 example pair in section 3.8.5.3,
+    /// whose dates differ only because of `WKST`.
+    static let mondayRule = "FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=MO"
+    static let sundayRule = "FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=SU"
+
+    @Test(
+        "The RFC 5545 rules that differ only in WKST get different descriptions",
+        arguments: [
+            (
+                "en_US",
+                "Every other week on Tuesday and Sunday, with weeks starting on Monday, 4 times",
+                "Every other week on Sunday and Tuesday, with weeks starting on Sunday, 4 times"
+            ),
+            (
+                "de_DE",
+                "Alle 2 Wochen am Dienstag und Sonntag, mit Wochenbeginn am Montag, 4-mal",
+                "Alle 2 Wochen am Sonntag und Dienstag, mit Wochenbeginn am Sonntag, 4-mal"
+            ),
+            (
+                "es_ES",
+                "Cada 2 semanas el martes y el domingo, con semanas que empiezan el lunes, 4 veces",
+                "Cada 2 semanas el domingo y el martes, con semanas que empiezan el domingo, 4 veces"
+            ),
+            (
+                "fr_FR",
+                "Toutes les 2 semaines le mardi et le dimanche, avec des semaines commençant le lundi, 4 fois",
+                "Toutes les 2 semaines le dimanche et le mardi, avec des semaines commençant le dimanche, 4 fois"
+            ),
+            (
+                "pt_BR",
+                "Every other week on Tuesday and Sunday, with weeks starting on Monday, 4 times",
+                "Every other week on Sunday and Tuesday, with weeks starting on Sunday, 4 times"
+            ),
+        ]
+    )
+    func rfcPair(localeIdentifier: String, monday: String, sunday: String) throws {
+        let locale = Locale(identifier: localeIdentifier)
+        let mondayRule = try RecurrenceRule.parse(Self.mondayRule)
+        let sundayRule = try RecurrenceRule.parse(Self.sundayRule)
+        #expect(mondayRule.localizedDescription(in: locale) == monday)
+        #expect(sundayRule.localizedDescription(in: locale) == sunday)
+        #expect(mondayRule.formatted(.recurrence(locale: locale)) == monday)
+        #expect(sundayRule.formatted(RecurrenceRule.FormatStyle(locale: locale)) == sunday)
+    }
+
+    @Test("Every-week rules with weekdays don't name the week start")
+    func everyWeek() throws {
+        for weekStart in ["MO", "SU"] {
+            let rule = "FREQ=WEEKLY;COUNT=4;BYDAY=TU,SU;WKST=\(weekStart)"
+            #expect(try localized(rule, "en_US") == "Weekly on Sunday and Tuesday, 4 times")
+            #expect(try localized(rule, "de_DE") == "Wöchentlich am Dienstag und Sonntag, 4-mal")
+            #expect(try localized(rule, "es_ES") == "Semanalmente el martes y el domingo, 4 veces")
+            #expect(try localized(rule, "fr_FR") == "Toutes les semaines le mardi et le dimanche, 4 fois")
+        }
+    }
+
+    @Test("Rules whose dates don't depend on the week start don't name it")
+    func unaffectedRules() throws {
+        #expect(try english("FREQ=WEEKLY;INTERVAL=2;WKST=SU") == "Every other week")
+        #expect(try english("FREQ=WEEKLY;BYDAY=MO;BYHOUR=9,17;BYSETPOS=1;WKST=SU") == "Weekly on Monday limited to the first occurrence at 9 AM and 5 PM")
+        #expect(try english("FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1;WKST=SU") == "Monthly on Monday and Tuesday limited to the first occurrence")
+    }
+
+    @Test("Weekly positional selection names the week start")
+    func weeklySetPositions() throws {
+        #expect(
+            try english("FREQ=WEEKLY;BYDAY=SU,MO;BYSETPOS=1")
+                == "Weekly on Monday and Sunday limited to the first occurrence, with weeks starting on Monday"
+        )
+        #expect(
+            try english("FREQ=WEEKLY;BYDAY=SU,MO;BYSETPOS=1;WKST=SU")
+                == "Weekly on Sunday and Monday limited to the first occurrence, with weeks starting on Sunday"
+        )
+        #expect(
+            try localized("FREQ=WEEKLY;BYDAY=SU,MO;BYSETPOS=1;WKST=SU", "de_DE")
+                == "Wöchentlich am Sonntag und Montag beschränkt auf das erste Vorkommen, mit Wochenbeginn am Sonntag"
+        )
+    }
+
+    @Test("Week numbers name the week start")
+    func weekNumbers() throws {
+        let rule = "FREQ=YEARLY;BYWEEKNO=1;BYDAY=TU;WKST=SU"
+        #expect(try localized(rule, "en_US") == "Annually in week 1 of the year on Tuesday, with weeks starting on Sunday")
+        #expect(try localized(rule, "de_DE") == "Jährlich in Woche 1 des Jahres am Dienstag, mit Wochenbeginn am Sonntag")
+        #expect(try localized(rule, "es_ES") == "Anualmente en la semana 1 del año el martes, con semanas que empiezan el domingo")
+        #expect(try localized(rule, "pt_BR") == "Annually in week 1 of the year on Tuesday, with weeks starting on Sunday")
+    }
+
+    @Test("The week start clause comes before the end of the rule")
+    func untilAfterWeekStart() throws {
+        #expect(
+            try english("FREQ=WEEKLY;INTERVAL=2;UNTIL=20261231;BYDAY=MO")
+                == "Every other week on Monday, with weeks starting on Monday, until December 31, 2026"
+        )
     }
 }
