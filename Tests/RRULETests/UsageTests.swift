@@ -11,8 +11,11 @@ struct UsageTests {
     @Test("Usage")
     func usage() throws {
         let rule = try RecurrenceRule.parse("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR")
-        #expect(rule.localizedDescription(in: Locale(identifier: "en_US")) == "Every other week on Monday, Wednesday, and Friday")
-        #expect(rule.formatted(.recurrence(locale: Locale(identifier: "de_DE"))) == "Alle 2 Wochen am Montag, Mittwoch und Freitag")
+        #expect(
+            rule.localizedDescription(in: Locale(identifier: "en_US"))
+                == "Every other week on Monday, Wednesday, and Friday, with weeks starting on Monday"
+        )
+        #expect(rule.formatted(.recurrence(locale: Locale(identifier: "de_DE"))) == "Alle 2 Wochen am Montag, Mittwoch und Freitag, mit Wochenbeginn am Montag")
         #expect("\(rule)" == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR")
 
         #expect(throws: RecurrenceRule.ParseError.unknownRulePart("BYDA")) {
@@ -68,7 +71,10 @@ struct UsageTests {
             interval: 2,
             weekdays: [.every(.monday), .every(.wednesday)]
         )
-        #expect(foundationRule.localizedDescription(in: Locale(identifier: "fr_FR")) == "Toutes les 2 semaines le lundi et le mercredi")
+        #expect(
+            foundationRule.localizedDescription(in: Locale(identifier: "fr_FR"))
+                == "Toutes les 2 semaines le lundi et le mercredi, avec des semaines commençant le dimanche"
+        )
         let rule = try #require(RecurrenceRule(foundationRule))
         #expect("\(rule)" == "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;WKST=SU")
     }

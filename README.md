@@ -33,10 +33,10 @@ import RRULE
 let rule = try RecurrenceRule.parse("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR")
 
 print(rule.localizedDescription(in: Locale(identifier: "en_US")))
-// Every other week on Monday, Wednesday, and Friday
+// Every other week on Monday, Wednesday, and Friday, with weeks starting on Monday
 
 print(rule.formatted(.recurrence(locale: Locale(identifier: "de_DE"))))
-// Alle 2 Wochen am Montag, Mittwoch und Freitag
+// Alle 2 Wochen am Montag, Mittwoch und Freitag, mit Wochenbeginn am Montag
 
 print(rule)
 // FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR
@@ -47,7 +47,10 @@ such as `.unknownRulePart("BYDA")`.
 `RecurrenceRule(parsing:)` returns `nil` instead.
 The `RRULE:` prefix is optional.
 Both parsers reject unknown, repeated, or malformed parts and out-of-range values,
-so a description covers every part of a rule except the week start (`WKST`).
+so a description covers every part of a rule.
+A description names the week start (`WKST`) only when it can change the dates,
+as for `FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU`,
+and then lists the weekdays from that day.
 
 `description` returns the RFC 5545 string.
 For a localized description, use `formatted()`,
@@ -148,7 +151,7 @@ if #available(macOS 15.2, iOS 18.2, tvOS 18.2, watchOS 11.2, visionOS 2.2, *) {
     )
 
     print(foundationRule.localizedDescription(in: Locale(identifier: "fr_FR")))
-    // Toutes les 2 semaines le lundi et le mercredi
+    // Toutes les 2 semaines le lundi et le mercredi, avec des semaines commençant le dimanche
 
     if let rule = RecurrenceRule(foundationRule) {
         print(rule)

@@ -157,7 +157,8 @@ func sortedSigned(_ values: [Int]) -> [Int] {
 /// ```
 ///
 /// Each clause closure receives values that the rule has;
-/// a description leaves out the clause for a rule part that is empty.
+/// a description leaves out the clause for a rule part that is empty,
+/// and the clause for the week start (`WKST`) when it doesn't change the dates.
 struct RecurrenceRulePhrasebook: Sendable {
     /// Returns the locale for the CLDR data in a description,
     /// given the locale that the caller asks for.
@@ -237,6 +238,16 @@ struct RecurrenceRulePhrasebook: Sendable {
     /// when the hours clause doesn't name them,
     /// such as "at second 15".
     var secondsClause: @Sendable (_ seconds: [Int], _ context: RecurrenceFormattingContext) -> String
+
+    /// Returns the clause for the `WKST` week start,
+    /// which follows a comma,
+    /// such as "with weeks starting on Sunday".
+    ///
+    /// A description has this clause only when the week start changes the dates:
+    /// for a weekly rule with an interval greater than one and `BYDAY`,
+    /// a weekly rule with `BYSETPOS` and more than one `BYDAY` weekday,
+    /// and a rule with `BYWEEKNO`.
+    var weekStartClause: @Sendable (_ weekStart: RecurrenceRule.Weekday, _ context: RecurrenceFormattingContext) -> String
 
     /// Returns the clause for the `COUNT` of occurrences,
     /// which follows a comma,

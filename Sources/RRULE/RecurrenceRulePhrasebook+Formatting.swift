@@ -5,6 +5,10 @@ extension RecurrenceRulePhrasebook {
     ///
     /// Every stored value of a rule contributes to a clause,
     /// so a description never leaves out part of the rule.
+    /// The week start (`WKST`) has a clause
+    /// only if ``weekStartChangesDates(of:)`` is true,
+    /// and then the weekdays follow the order of the rule's week
+    /// instead of the locale's week.
     ///
     /// - Parameters:
     ///   - rule: The rule to describe.
@@ -17,6 +21,8 @@ extension RecurrenceRulePhrasebook {
     func format(_ rule: RecurrenceRule, locale requestedLocale: Locale, startDate: Date?) -> String {
         let locale = self.locale(requestedLocale)
         let context = RecurrenceFormattingContext(locale: locale)
+        let namesWeekStart = Self.weekStartChangesDates(of: rule)
+        let firstWeekday = namesWeekStart ? rule.weekStart.calendarWeekday : context.calendar.firstWeekday
         var clauses: [String] = []
 
         clauses.append(frequency(rule.frequency, rule.interval, context))
@@ -35,7 +41,7 @@ extension RecurrenceRulePhrasebook {
         }
 
         if !rule.byWeekdays.isEmpty {
-            clauses.append(byDayClause(rule.byWeekdays, context: context))
+            clauses.append(byDayClause(rule.byWeekdays, firstWeekday: firstWeekday, context: context))
         } else if let startDate, let implied = impliedClause(rule: rule, startDate: startDate, context: context) {
             clauses.append(implied)
         }
@@ -47,6 +53,9 @@ extension RecurrenceRulePhrasebook {
         clauses.append(contentsOf: timeClauses(rule: rule, context: context))
 
         var result = clauses.joined(separator: " ")
+        if namesWeekStart {
+            result += ", \(weekStartClause(rule.weekStart, context))"
+        }
         if let count = rule.count {
             result += ", \(countClause(count, context))"
         } else if let until = rule.until {
@@ -57,10 +66,28 @@ extension RecurrenceRulePhrasebook {
         return String(first).uppercased(with: locale) + result.dropFirst()
     }
 
+    /// Returns whether the week start (`WKST`) of a rule can change its dates.
+    ///
+    /// RFC 5545 says that the week start is significant
+    /// for a weekly rule with an interval greater than one and `BYDAY`,
+    /// and for a rule with `BYWEEKNO`.
+    /// It also changes which day `BYSETPOS` selects in a weekly rule
+    /// with more than one `BYDAY` weekday,
+    /// because the positions count from the start of each week.
+    static func weekStartChangesDates(of rule: RecurrenceRule) -> Bool {
+        if !rule.byWeeks.isEmpty { return true }
+        guard rule.frequency == .weekly else { return false }
+        if rule.interval > 1 && !rule.byWeekdays.isEmpty { return true }
+        return !rule.bySetPositions.isEmpty && Set(rule.byWeekdays.map(\.weekday)).count > 1
+    }
+
     /// Returns the clause for the `BYDAY` entries,
-    /// in the order of the locale's week.
-    private func byDayClause(_ rules: [RecurrenceRule.WeekdayRule], context: RecurrenceFormattingContext) -> String {
-        let firstWeekday = context.calendar.firstWeekday
+    /// in the order of a week that starts on the given Foundation weekday.
+    private func byDayClause(
+        _ rules: [RecurrenceRule.WeekdayRule],
+        firstWeekday: Int,
+        context: RecurrenceFormattingContext
+    ) -> String {
         func order(_ weekday: RecurrenceRule.Weekday) -> Int {
             (weekday.calendarWeekday - firstWeekday + 7) % 7
         }

@@ -56,6 +56,9 @@ extension RecurrenceRulePhrasebook {
             let list = context.list(seconds.sorted().map(context.cardinal))
             return seconds.count == 1 ? "in der Sekunde \(list)" : "in den Sekunden \(list)"
         },
+        weekStartClause: { weekStart, context in
+            "mit Wochenbeginn am \(context.weekdayName(weekStart))"
+        },
         countClause: { count, context in
             count == 1 ? "einmal" : "\(context.cardinal(count))-mal"
         },
